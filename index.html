@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+  <title>Last Shift at Lighthouse 9</title>
+  <style>
+    :html,body{height:100%}*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#07111a;color:#eee7cf;font-family:Georgia,'Times New Roman',serif}canvas{display:block;width:100%;height:100%;touch-action:none}.hud{position:fixed;inset:0;pointer-events:none}.top{position:absolute;left:18px;right:18px;top:16px;display:flex;justify-content:space-between;align-items:flex-start}.brand{font-size:15px;text-transform:uppercase;letter-spacing:3px;text-shadow:0 2px 8px #000}.time{font-family:'Courier New',monospace;text-align:right;font-size:14px;color:#e9dfbd}.meterbox{position:absolute;left:18px;bottom:20px;width:170px}.meterlabel{font-size:11px;text-transform:uppercase;letter-spacing:2px;margin-bottom:6px}.meter{height:8px;border:1px solid rgba(238,231,207,.65);background:rgba(0,0,0,.35)}.fill{height:100%;background:#d5b86a;width:100%;transition:width .25s}.objective{position:absolute;top:58px;left:50%;transform:translateX(-50%);font-size:13px;letter-spacing:1px;text-align:center;text-shadow:0 2px 8px #000}.prompt{position:absolute;left:50%;bottom:18%;transform:translateX(-50%);border:1px solid rgba(238,231,207,.5);background:rgba(6,16,24,.86);padding:9px 13px;font-family:'Courier New',monospace;font-size:12px;display:none}.start,.end{position:fixed;inset:0;background:rgba(3,10,16,.78);display:flex;align-items:center;justify-content:center;text-align:center;z-index:5;pointer-events:auto}.card{width:min(520px,calc(100% - 36px));padding:38px 28px;border-top:1px solid rgba(238,231,207,.45);border-bottom:1px solid rgba(238,231,207,.25);background:rgba(6,17,25,.72);box-shadow:0 20px 80px #020609}.card h1{font-size:clamp(30px,7vw,54px);font-weight:normal;margin:0 0 12px;letter-spacing:2px}.card p{line-height:1.6;color:#c4c0ad;margin:16px auto;max-width:390px}.button{font-family:'Courier New',monospace;border:1px solid #d6c58e;background:transparent;color:#eee7cf;padding:12px 20px;cursor:pointer;letter-spacing:2px}.button:hover{background:#d6c58e;color:#07111a}.controls{position:fixed;left:0;right:0;bottom:12px;display:none;justify-content:space-between;padding:0 14px;pointer-events:none}.pad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(2,52px);gap:6px}.padb,.actionb{pointer-events:auto;width:52px;height:52px;border-radius:50%;border:1px solid rgba(238,231,207,.5);background:rgba(7,17,26,.72);color:#eee7cf;font-size:18px}.padb:nth-child(1){grid-column:2}.padb:nth-child(2){grid-column:1}.padb:nth-child(3){grid-column:2}.padb:nth-child(4){grid-column:3}.actionb{width:68px;height:68px;margin:0 8px 5px 0;font-size:11px;font-family:'Courier New',monospace}.end{display:none}.hidden{display:none!important}@media(pointer:coarse),(max-width:700px){.controls{display:flex}.meterbox{bottom:86px}.prompt{bottom:175px}.objective{top:64px}.brand{font-size:12px}.top{top:10px}}
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div class="hud">
+    <div class="top"><div class="brand">Lighthouse 9</div><div class="time"><div id="clock">23:00</div><div id="weather">FOG / 41°</div></div></div>
+    <div class="objective" id="objective">Find the storm shutter</div>
+    <div class="meterbox"><div class="meterlabel">Lamp Fuel</div><div class="meter"><div class="fill" id="fuel"></div></div></div>
+    <div class="prompt" id="prompt"></div>
+  </div>
+  <div class="start" id="start"><div class="card"><h1>Last Shift at Lighthouse 9</h1><p>The storm has severed the road. Before dawn, keep the light alive and discover what is circling below.</p><button class="button" id="begin">BEGIN SHIFT</button></div></div>
+  <div class="end" id="end"><div class="card"><h1 id="endTitle">Dawn</h1><p id="endText"></p><button class="button" id="again">WORK ANOTHER NIGHT</button></div></div>
+  <div class="controls"><div class="pad"><button class="padb" data-key="w">▲</button><button class="padb" data-key="a">◀</button><button class="padb" data-key="s">▼</button><button class="padb" data-key="d">▶</button></div><button class="actionb" id="act">USE</button></div>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W,H,dpr,started=false,ended=false,t=0,last=0,fuel=100,keys={},interact=false;
+const player={x:520,y:340,r:10,face:1};
+const zones=[
+ {x:220,y:330,r:28,label:'WINDWARD SHUTTER',name:'shutter',done:false},
+ {x:770,y:240,r:30,label:'FUEL PUMP',name:'pump',done:false},
+ {x:920,y:470,r:32,label:'LANDING LIGHT',name:'light',done:false},
+ {x:540,y:510,r:30,label:'LANTERN ROOM',name:'lantern',done:false}
+];
+let phase=0,storm=0;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
+function draw(){ctx.clearRect(0,0,W,H);const sx=W/1200,sy=H/700,scale=Math.min(sx,sy);ctx.save();ctx.translate((W-1200*scale)/2,(H-700*scale)/2);ctx.scale(scale,scale);drawScene();ctx.restore();}
+function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
+function circle(x,y,r,c){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=c;ctx.fill()}
+function line(x1,y1,x2,y2,c,w=1){ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke()}
+function drawScene(){
+ // night sea and sky
+ rect(0,0,1200,700,'#07131d');let g=ctx.createLinearGradient(0,0,0,700);g.addColorStop(0,'#0a1a27');g.addColorStop(.55,'#14232b');g.addColorStop(.56,'#07121b');g.addColorStop(1,'#02080d');ctx.fillStyle=g;ctx.fillRect(0,0,1200,700);
+ // clouds and rain
+ ctx.globalAlpha=.25;for(let i=0;i<18;i++){let x=(i*137-t*12)%1400-100,y=55+(i%5)*18;ctx.beginPath();ctx.ellipse(x,y,90,18,0,0,7);ctx.fillStyle='#7d9198';ctx.fill()}ctx.globalAlpha=1;
+ if(started){ctx.strokeStyle='rgba(170,190,190,'+(.12+.1*Math.sin(t*2))+')';ctx.lineWidth=1;for(let i=0;i<90;i++){let x=(i*73+t*170)%1250,y=(i*47+t*360)%700;line(x,y,x-18,y+38,'rgba(170,190,190,.14)',1)}}
+ // sea
+ ctx.globalAlpha=.28;for(let i=0;i<20;i++){let y=410+i*15,x=(i*83-t*25)%1300-100;line(x,y,x+180,y,'#91a6a5',1)}ctx.globalAlpha=1;
+ // island rocks
+ ctx.beginPath();ctx.moveTo(0,470);ctx.quadraticCurveTo(170,420,330,455);ctx.quadraticCurveTo(520,490,650,430);ctx.quadraticCurveTo(900,350,1200,430);ctx.lineTo(1200,700);ctx.lineTo(0,700);ctx.closePath();ctx.fillStyle='#11191a';ctx.fill();
+ // lighthouse tower
+ ctx.save();ctx.translate(560,0);ctx.beginPath();ctx.moveTo(-68,560);ctx.lineTo(-38,155);ctx.lineTo(38,155);ctx.lineTo(68,560);ctx.closePath();ctx.fillStyle='#8c8b7c';ctx.fill();ctx.strokeStyle='#2a3434';ctx.lineWidth=8;ctx.stroke();
+ // bands and windows
+ rect(-52,355,104,18,'#4a5350');rect(-42,455,84,16,'#555e59');ctx.fillStyle='#161b1b';ctx.fillRect(-10,310,20,42);ctx.beginPath();ctx.arc(0,310,10,Math.PI,0);ctx.fill();
+ // lantern room
+ rect(-54,125,108,38,'#242d2d');ctx.beginPath();ctx.moveTo(-64,125);ctx.lineTo(0,78);ctx.lineTo(64,125);ctx.closePath();ctx.fillStyle='#a79b75';ctx.fill();rect(-44,126,88,52,'#202927');rect(-35,132,20,38,'#d9c26f');rect(15,132,20,38,'#d9c26f');
+ // lamp beam
+ let pulse=.7+.15*Math.sin(t*3);ctx.globalCompositeOperation='lighter';let beam=ctx.createRadialGradient(0,158,10,0,158,520);beam.addColorStop(0,'rgba(245,220,145,'+(.28*pulse)+')');beam.addColorStop(.4,'rgba(224,199,126,'+(.12*pulse)+')');beam.addColorStop(1,'rgba(224,199,126,0)');ctx.fillStyle=beam;ctx.beginPath();ctx.moveTo(-20,158);ctx.lineTo(-520,20);ctx.lineTo(-520,450);ctx.lineTo(-38,180);ctx.fill();ctx.beginPath();ctx.moveTo(20,158);ctx.lineTo(520,20);ctx.lineTo(520,450);ctx.lineTo(38,180);ctx.fill();ctx.globalCompositeOperation='source-over';
+ ctx.restore();
+ // keeper house
+ rect(300,430,180,130,'#303735');rect(285,420,210,20,'#171d1d');rect(334,476,54,84,'#111717');circle(390,500,4,'#d2b66d');rect(410,468,42,34,'#d2c17d');line(410,485,452,485,'#4a4d45',3);
+ // shed and pump
+ rect(710,430,150,110,'#2d3433');rect(695,420,180,18,'#171d1d');rect(750,470,44,70,'#111717');
+ // objects
+ zones.forEach(z=>{circle(z.x,z.y,5,z.done?'#5d806d':'#cfb86b');if(z.done)circle(z.x,z.y,12,'rgba(130,180,150,.08)')});
+ // waves / shore
+ for(let i=0;i<8;i++){let y=600+i*22,x=(i*191-t*38)%1400-100;line(x,y,x+130,y,'rgba(129,151,151,.35)',2)}
+ // player
+ ctx.save();ctx.translate(player.x,player.y);ctx.fillStyle='#071014';ctx.beginPath();ctx.arc(0,-10,9,0,7);ctx.fill();rect(-7,-2,14,28,'#131e20');rect(-11,24,8,16,'#090d0e');rect(3,24,8,16,'#090d0e');ctx.restore();
+}
+function update(dt){if(!started||ended)return;t+=dt;storm+=dt;
+ let dx=(keys.d?1:0)-(keys.a?1:0),dy=(keys.s?1:0)-(keys.w?1:0),len=Math.hypot(dx,dy)||1;player.x+=dx/len*155*dt;player.y+=dy/len*155*dt;player.x=Math.max(100,Math.min(1100,player.x));player.y=Math.max(390,Math.min(610,player.y));if(dx)player.face=dx;
+ if(!zones[0].done&&Math.hypot(player.x-zones[0].x,player.y-zones[0].y)<55)showPrompt('E — secure shutter');else if(!zones[1].done&&Math.hypot(player.x-zones[1].x,player.y-zones[1].y)<55)showPrompt('E — start fuel pump');else if(!zones[2].done&&Math.hypot(player.x-zones[2].x,player.y-zones[2].y)<55)showPrompt('E — restore landing light');else if(!zones[3].done&&Math.hypot(player.x-zones[3].x,player.y-zones[3].y)<55)showPrompt('E — climb to lantern');else document.getElementById('prompt').style.display='none';
+ if(interact){interact=false;for(let z of zones){if(!z.done&&Math.hypot(player.x-z.x,player.y-z.y)<65){z.done=true;phase++;break}}}
+ if(phase===1)document.getElementById('objective').textContent='Secure the shutter — good';
+ if(phase===2)document.getElementById('objective').textContent='Restore the fuel pump';
+ if(phase===3)document.getElementById('objective').textContent='Bring back the landing light';
+ if(phase===4)document.getElementById('objective').textContent='Light the lantern room';
+ fuel=Math.max(0,fuel-dt*(phase>=3?1.1:1.8));document.getElementById('fuel').style.width=fuel+'%';let mins=1+Math.floor(t*.55);document.getElementById('clock').textContent='23:'+String(mins%60).padStart(2,'0');
+ if(phase===4&&t>storm){setTimeout(()=>finish(true),500)}
+ if(fuel<=0)finish(false);
+}
+function showPrompt(s){let p=document.getElementById('prompt');p.textContent=s;p.style.display='block'}
+function finish(win){if(ended)return;ended=true;document.getElementById('end').style.display='flex';document.getElementById('endTitle').textContent=win?'Dawn':'The Light Went Dark';document.getElementById('endText').textContent=win?'At 00:07, the fog thins. A fishing boat answers the beam. You held the coast through the night.':'The lantern fails beneath the storm. The keeper on watch 9 is lost to the sea.'}
+function loop(now){let dt=Math.min((now-last)/1000,.04);last=now;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+addEventListener('keydown',e=>{keys[e.key.toLower?e.key.toLower():'']=true;if(e.key===' '||e.key.toLower()==='e')interact=true});addEventListener('keyup',e=>keys[e.key.toLower?e.key.toLower():'']=false);
+document.getElementById('begin').onclick=()=>{started=true;document.getElementById('start').style.display='none'};document.getElementById('again').onclick=()=>location.reload();document.getElementById('act').addEventListener('pointerdown',e=>{e.preventDefault();interact=true});
+document.querySelectorAll('.padb').forEach(b=>{let k=b.dataset.key;const down=e=>{e.preventDefault();keys[k]=true};const up=e=>{e.preventDefault();keys[k]=false};b.addEventListener('pointerdown',down);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('pointerleave',up)});
+</script>
+</body>
+</html>
