@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Debt Courier</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101313;color:#e8e3d5;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;touch-action:none;user-select:none}
+canvas{display:block;width:100%;height:100%;cursor:crosshair}.ui{position:absolute;inset:0;pointer-events:none}.top{position:absolute;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start}.hud{background:#171919d9;border:1px solid #4a5149;padding:10px 12px;box-shadow:4px 4px 0 #080909}.label{font-size:10px;letter-spacing:2px;color:#8e998d}.value{font-size:22px;font-weight:900;color:#f3ebcf}.district{position:absolute;top:max(16px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);text-align:center;text-shadow:2px 2px #000}.district b{display:block;font-size:13px;letter-spacing:4px}.district span{font-size:9px;color:#bdc7b6}
+.objective{position:absolute;left:12px;bottom:max(14px,env(safe-area-inset-bottom));width:min(330px,calc(100% - 24px));background:#171919e8;border-left:4px solid #d7b96a;padding:9px 12px;font-size:11px;line-height:1.5}.objective strong{color:#f2ca67}.event{position:absolute;top:82px;left:50%;transform:translateX(-50%) translateY(-20px);opacity:0;background:#d2b56b;color:#171717;padding:8px 12px;font-weight:900;font-size:11px;letter-spacing:1px;transition:.25s}.event.show{opacity:1;transform:translateX(-50%)}
+.panel{position:absolute;inset:0;display:grid;place-items:center;background:#101313d9;pointer-events:auto;transition:.3s}.panel.hidden{opacity:0;pointer-events:none}.card{width:min(520px,calc(100% - 32px));border:1px solid #62685d;background:#171919;padding:28px 30px;box-shadow:10px 10px 0 #080909}.eyebrow{color:#d7b96a;font-size:10px;letter-spacing:4px}.card h1{font-size:clamp(36px,8vw,68px);margin:8px 0 10px;line-height:.9;letter-spacing:-4px}.card p{color:#abb3a4;line-height:1.7;font-size:12px}.rules{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:18px 0}.rule{border:1px solid #3a4039;padding:10px;font-size:10px;color:#cbd1c3}.rule b{display:block;color:#f2ca67;margin-bottom:4px}.card button{pointer-events:auto;border:0;background:#e4ca78;color:#171919;font:900 12px ui-monospace;padding:14px 18px;letter-spacing:2px;cursor:pointer}.card button:hover{background:#fff1af}.help{font-size:9px;color:#7d8678;margin-top:14px}.mobile{display:none}.touch{position:absolute;width:92px;height:92px;border:1px solid #7d867888;border-radius:50%;bottom:max(20px,env(safe-area-inset-bottom));right:18px;pointer-events:auto;display:grid;place-items:center;color:#dce3d5;font-size:10px;background:#17191966}.touch:before{content:'';width:8px;height:8px;border-radius:50%;background:#d7b96a;position:absolute}.touching{background:#d7b96a22}
+@media(max-width:700px){.mobile{display:block}.objective{bottom:max(126px,env(safe-area-inset-bottom));width:210px}.district{top:64px}.top{left:8px;right:8px}.hud{padding:7px 8px}.value{font-size:17px}.rules{grid-template-columns:1fr}.card{padding:22px}.touch{width:82px;height:82px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="ui">
+<div class="top"><div class="hud"><div class="label">BALANCE</div><div class="value" id="balance">$0</div></div><div class="hud"><div class="label">TIME</div><div class="value" id="time">01:30</div></div></div>
+<div class="district"><b id="district">OLD HARBOR</b><span>COLLECTION ZONE 04</span></div>
+<div class="event" id="event">PACKAGE SECURED</div>
+<div class="objective" id="objective"><strong>RUN 01</strong><br>Collect the marked parcels and deliver them to the yellow exchange.</div>
+<div class="touch mobile" id="touch">DRIVE</div>
+</div>
+<div class="panel" id="panel"><div class="card"><div class="eyebrow">NIGHT DISPATCH / 23:40</div><h1>DEBT<br>COURIER</h1><p>The city pays its debts slowly. You don't.</p><div class="rules"><div class="rule"><b>01 / COLLECT</b>Drive through gold parcels to pick them up.</div><div class="rule"><b>02 / DELIVER</b>Return every parcel to the exchange zone.</div><div class="rule"><b>03 / SURVIVE</b>Patrol lights end the run. Keep moving.</div></div><button id="start">START NIGHT SHIFT</button><div class="help">WASD / ARROWS · MOBILE: DRAG ON SCREEN OR USE TOUCH PAD</div></div></div>
+<script>
+const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');let W,H,DPR;
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}addEventListener('resize',resize);resize();
+const keys={},mouse={x:0,y:0,down:false,active:false};
+addEventListener('keydown',e=>{keys[e.key.toLower?e.key.toLowerCase():e.key]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault()});addEventListener('keyup',e=>keys[e.key.toLower?e.key.toLowerCase():e.key]=false);
+canvas.addEventListener('pointerdown',e=>{mouse.down=true;mouse.active=true;mouse.x=e.clientX;mouse.y=e.clientY});canvas.addEventListener('pointermove',e=>{if(mouse.down){mouse.x=e.clientX;mouse.y=e.clientY}});addEventListener('pointerup',()=>mouse.down=false);
+let started=false,running=false,won=false,last=0,t=90,balance=0,shake=0;const cam={x:0,y:0};
+const player={x:100,y:500,a:0,vx:0,vy:0,r:13};
+let parcels=[],patrols=[],exchange={x:100,y:500,r:42};
+function reset(){balance=0;t=90;won=false;player.x=100;player.y=500;player.vx=player.vy=player.a=0;exchange={x:100,y:500,r:42};
+parcels=[{x:330,y:410,c:false},{x:610,y:220,c:false},{x:850,y:430,c:false},{x:760,y:690,c:false},{x:470,y:720,c:false}];
+patrols=[{x:520,y:340,a:0,s:1.15,r:46},{x:810,y:610,a:2.2,s:.85,r:42},{x:250,y:690,a:4,s:1,r:40}];updateHUD()}
+reset();
+function start(){reset();started=true;running=true;document.getElementById('panel').classList.add('hidden')}
+document.getElementById('start').onclick=start;
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+function announce(s){const e=document.getElementBy('event')}
+function message(s){const e=document.getElementById('event');e.textContent=s;e.classList.add('show');clearTimeout(message.tm);message.tm=setTimeout(()=>e.classList.remove('show'),1400)}
+function updateHUD(){document.getElementById('balance').textContent='$'+balance;document.getElementById('time').textContent=''+Math.ceil(t).toString().padStart(2,'0').replace(/^(.{1,2})$/,'01:$1')}
+function finish(win){running=false;won=win;const p=document.getElementById('panel');p.querySelector('.eyebrow').textContent=win?'RUN COMPLETE':'CONTRACT FAILED';p.querySelector('h1').innerHTML=win?'DEBT<br>PAID':'SHIFT<br>LOST';p.querySelector('p').textContent=win?'All parcels cleared. The harbor is quiet—for now.':'A patrol caught the courier. The debt remains.';document.getElementById('start').textContent=win?'RUN AGAIN':'TRY AGAIN';p.classList.remove('hidden')}
+function worldToScreen(x,y){return{x:x-cam.x,y:y-cam.y}}
+function rects(){return[]}
+function update(dt){if(!running)return;t-=dt;if(t<=0){finish(balance>=500)}
+let ax=0,ay=0;if(keys.w||keys.arrowup)ay-=1;if(keys.s||keys.arrowdown)ay+=1;if(keys.a||keys.arrowleft)ax-=1;if(keys.d||keys.arrowright)ax+=1;
+if(mouse.down&&mouse.active){const sx=player.x-cam.x,sy=player.y-cam.y;ax+=(mouse.x-sx)*.015;ay+=(mouse.y-sy)*.015;if(Math.hypot(ax,ay)<.15){ax=ay=0}}
+if(ax||ay){const l=Math.hypot(ax,ay);ax/=l;ay/=l;player.vx+=ax*180*dt;player.vy+=ay*180*dt;player.a=Math.atan2(ay,ax)}
+const drag=Math.pow(.985,dt*60);player.vx*=drag;player.vy*=drag;let sp=Math.hypot(player.vx,player.vy);if(sp>170){player.vx*=170/sp;player.vy*=170/sp}player.x+=player.vx*dt;player.y+=player.vy*dt;
+player.x=Math.max(35,Math.min(965,player.x));player.y=Math.max(35,Math.min(835,player.y));
+for(const p of parcels){if(!p.c&&dist(player,p)<26){p.c=true;balance+=100;message('PACKAGE SECURED');updateHUD();if(parcels.every(x=>x.c))message('ALL PACKAGES — RETURN')} }
+const held=parcels.filter(p=>p.c).length,delivered=balance/100-held;if(dist(player,exchange)<exchange.r&&held>0){for(const p of parcels){if(p.c)p.c=false}balance+=held*100;message('DEBT CLEARED +$'+held*100);updateHUD();if(parcels.every(p=>p.c===false)&&balance>=500)finish(true)}
+for(const p of patrols){p.a+=p.s*dt;const cx=p.a<Math.PI?520:800,cy=p.a<Math.PI?330:610;p.x=cx+Math.cos(p.a*1.7)*170;p.y=cy+Math.sin(p.a*1.3)*130;if(dist(player,p)<p.r){shake=12;finish(false)}}
+cam.x+=(player.x-W*.5-cam.x)*Math.min(1,dt*4);cam.y+=(player.y-H*.5-cam.y)*Math.min(1,dt*4);cam.x=Math.max(-60,Math.min(965-W+60,cam.x));cam.y=Math.max(-60,Math.min(835-H+60,cam.y));updateHUD();}
+function road(){ctx.fillStyle='#2a302e';ctx.fillRect(0,0,1000,860);ctx.strokeStyle='#555a51';ctx.lineWidth=2;
+ctx.strokeStyle='#1d2220';ctx.lineWidth=18;ctx.beginPath();ctx.moveTo(-50,500);ctx.bezierCurveTo(180,500,260,420,430,420);ctx.lineTo(430,290);ctx.bezierCurveTo(430,130,650,150,760,260);ctx.lineTo(1000,260);ctx.stroke();ctx.beginPath();ctx.moveTo(430,420);ctx.bezierCurveTo(430,610,640,650,1000,650);ctx.stroke();ctx.beginPath();ctx.moveTo(100,850);ctx.bezierCurveTo(150,690,260,650,430,610);ctx.stroke();
+ctx.strokeStyle='#747862';ctx.lineWidth=2;ctx.setLineDash([12,18]);ctx.beginPath();ctx.moveTo(-50,500);ctx.bezierCurveTo(180,500,260,420,430,420);ctx.lineTo(430,290);ctx.bezierCurveTo(430,130,650,150,760,260);ctx.lineTo(1000,260);ctx.stroke();ctx.beginPath();ctx.moveTo(430,420);ctx.bezierCurveTo(430,610,640,650,1000,650);ctx.stroke();ctx.setLineDash([]);
+for(let x=0;x<1000;x+=80){for(let y=0;y<860;y+=80){ctx.fillStyle=((x+y)/80)%2?'#292e2c':'#2d3230';ctx.fillRect(x,y,78,78);ctx.fillStyle='#202421';ctx.fillRect(x+8,y+8,62,62)}}}
+function draw(){ctx.save();if(shake>0){ctx.translate((Math.random()-5)*shake*.15,(Math.random()-5)*shake*.15);shake*=.85}ctx.fillStyle='#151817';ctx.fillRect(0,0,W,H);ctx.translate(-cam.x,-cam.y);road();
+ctx.fillStyle='#111';ctx.fillRect(0,0,1000,860);road();ctx.fillStyle='#202622';ctx.fillRect(70,65,220,175);ctx.fillRect(560,85,250,155);ctx.fillRect(650,700,250,110);ctx.fillRect(150,730,200,100);
+ctx.strokeStyle='#3c433e';ctx.lineWidth=3;ctx.strokeRect(70,65,220,175);ctx.strokeRect(560,85,250,155);ctx.strokeRect(650,700,250,110);ctx.strokeRect(150,730,200,100);
+ctx.globalAlpha=.25;ctx.fillStyle='#d7b96a';ctx.beginPath();ctx.arc(exchange.x,exchange.y,exchange.r,0,7);ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle='#d7b96a';ctx.lineWidth=4;ctx.setLineDash([8,7]);ctx.beginPath();ctx.arc(exchange.x,exchange.y,exchange.r,0,7);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#d7b96a';ctx.font='bold 11px monospace';ctx.fillText('EXCHANGE',exchange.x-36,exchange.y+4);
+for(const p of parcels){if(p.c)continue;ctx.save();ctx.translate(p.x,p.y);ctx.shadowColor='#d7b96a';ctx.shadowBlur=18;ctx.fillStyle='#dbc174';ctx.fillRect(-10,-10,20,20);ctx.shadowBlur=0;ctx.strokeStyle='#fff1b2';ctx.strokeRect(-10,-10,20,20);ctx.restore()}
+for(const p of patrols){ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.a);ctx.fillStyle='#b9c0b0';ctx.fillRect(-15,-12,30,24);ctx.fillStyle='#cb3636';ctx.fillRect(-6,-12,12,5);ctx.fillStyle='#151817';ctx.fillRect(-13,-14,7,7);ctx.fillRect(6,-14,7,7);ctx.restore();ctx.fillStyle='rgba(224,70,70,.12)';ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.arc(p.x,p.y,p.r*1.9,p.a-.22,p.a+.22);ctx.lineTo(p.x,p.y);ctx.fill()}
+ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.a);ctx.fillStyle='#dce3d5';ctx.beginPath();ctx.moveTo(17,0);ctx.lineTo(-11,-10);ctx.lineTo(-7,0);ctx.lineTo(-11,10);ctx.closePath();ctx.fill();ctx.fillStyle='#7f8c82';ctx.fillRect(-8,-8,5,16);ctx.restore();ctx.restore();
+// vignette
+const g=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.25,W/2,H/2,Math.max(W,H)*.72);g.addColorStop(.55,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.72)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
+function loop(now){const dt=Math.min(.033,(now-last)/1000||0);last=now;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+</script>
+</body>
+</html>
