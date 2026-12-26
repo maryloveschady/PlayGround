@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Escape From the Past</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { width:100%; height:100%; margin:0; overflow:hidden; background:#09070d; }
+    body { font-family: Georgia, 'Times New Roman', serif; }
+    canvas { display:block; width:100%; height:100%; touch-action:none; }
+    #ui { position:fixed; inset:0; pointer-events:none; }
+    .topbar { position:absolute; left:0; right:0; top:0; height:72px; display:flex; align-items:center; justify-content:space-between; padding:18px 28px; color:#e9dec7; background:linear-gradient(180deg,rgba(7,5,10,.72),transparent); }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .sigil { width:32px; height:32px; border:1px solid #a98b61; transform:rotate(45deg); border-radius:4px 50% 4px 50%; box-shadow:0 0 18px rgba(211,177,110,.15); }
+    .brand h1 { margin:0; font-size:20px; font-weight:400; letter-spacing:.16em; text-transform:uppercase; }
+    .brand span { display:block; margin-top:4px; color:#9d927f; font:11px/1.2 Georgia,serif; letter-spacing:.28em; text-transform:uppercase; }
+    .stats { display:flex; gap:14px; align-items:center; }
+    .chip { min-width:92px; height:38px; display:flex; align-items:center; justify-content:center; gap:8px; border:1px solid rgba(169,139,97,.38); background:rgba(9,7,13,.52); border-radius:20px; backdrop-filter:blur(8px); }
+    .chip small { color:#978b77; font:10px Georgia,serif; letter-spacing:.12em; text-transform:uppercase; }
+    .chip b { color:#cbb895; font:18px Georgia,serif; }
+    #prompt { position:absolute; left:50%; bottom:23%; transform:translateX(-50%); padding:10px 16px; border-radius:4px; color:#ddd1b9; background:rgba(9,7,13,.82); border:1px solid rgba(190,158,105,.35); font-size:13px; letter-spacing:.08em; opacity:0; transition:.25s; text-align:center; }
+    #prompt.show { opacity:1; }
+    #controls { position:absolute; left:22px; right:22px; bottom:22px; display:flex; justify-content:space-between; pointer-events:none; }
+    .touch { display:none; pointer-events:auto; gap:10px; }
+    .pad { width:64px; height:64px; border:1px solid rgba(202,176,130,.34); border-radius:50%; background:rgba(12,9,16,.48); color:#d4c39f; font-size:24px; backdrop-filter:blur(5px); user-select:none; display:grid; place-items:center; }
+    .pad:active { background:rgba(196,160,102,.24); }
+    #overlay { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(7,5,10,.72); backdrop-filter:blur(8px); pointer-events:auto; transition:.35s; }
+    #overlay.hidden { opacity:0; pointer-events:none; }
+    .panel { width:min(520px,calc(100% - 36px)); padding:46px 48px 40px; text-align:center; border:1px solid rgba(190,158,105,.42); background:linear-gradient(145deg,rgba(26,20,30,.96),rgba(10,8,13,.96)); box-shadow:0 28px 80px rgba(0,0,0,.55); }
+    .panel .moon { width:54px; height:54px; margin:0 auto 18px; border:1px solid #a98b61; border-radius:50%; box-shadow:inset 12px -5px 0 rgba(169,139,97,.12),0 0 32px rgba(196,160,102,.12); }
+    .panel h2 { margin:0 0 12px; color:#ede3ce; font-size:42px; font-weight:400; letter-spacing:.06em; }
+    .panel p { max-width:390px; margin:0 auto 26px; color:#aaa090; line-height:1.7; font-size:15px; }
+    .panel button { border:1px solid #b89a67; border-radius:2px; background:transparent; color:#dfcfaa; padding:14px 28px; font:14px Georgia,serif; letter-spacing:.18em; text-transform:uppercase; cursor:pointer; }
+    .panel button:hover { background:rgba(184,154,103,.12); }
+    @media (pointer:coarse), (max-width:760px) { .touch { display:flex; } .topbar { padding:12px 16px; height:58px; } .brand h1 { font-size:14px; } .brand span { display:none; } .sigil { width:24px; height:24px; } .chip { min-width:68px; height:32px; } .chip small { display:none; } .panel { padding:36px 24px 32px; } .panel h2 { font-size:34px; } }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="ui">
+    <div class="topbar">
+      <div class="brand"><div class="sigil"></div><div><h1>Escape From the Past</h1><span>Chapter I · The Unremembered</span></div></div>
+      <div class="stats"><div class="chip"><small>Memories</small><b id="count">0 / 5</b></div></div>
+    </div>
+    <div id="prompt">A relic remembers you</div>
+    <div id="controls">
+      <div class="touch" id="move"><div class="pad" data-key="left">‹</div><div class="pad" data-key="right">›</div></div>
+      <div class="touch"><div class="pad" data-key="jump">↑</div></div>
+    </div>
+  </div>
+  <div id="overlay">
+    <div class="panel">
+      <div class="moon"></div>
+      <h2 id="title">The Way Back</h2>
+      <p id="desc">Cross the drowned archive. Gather five memories, avoid the shadows, and reach the moon gate before the past closes in.</p>
+      <button id="start">Begin</button>
+    </div>
+  </div>
+  <script src="game.js"></script>
+</body>
+</html>
