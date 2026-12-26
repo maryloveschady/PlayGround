@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Hide & Seek</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="game-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">⌂</span><span>HIDE & SEEK</span></div>
+      <div class="round-pill">ROUND <strong id="roundNum">1</strong></div>
+      <button class="icon-btn" id="soundBtn" aria-label="Toggle sound">♪</button>
+    </header>
+
+    <section class="stage" id="stage">
+      <canvas id="gameCanvas"></canvas>
+      <div class="scanlines"></div>
+
+      <aside class="hud-left">
+        <div class="hud-card"><small>SEEKERS</small><strong id="seekers">03</strong></div>
+        <div class="hud-card alive-card"><small>HIDERS</small><strong id="hiders">18</strong></div>
+      </aside>
+
+      <aside class="hud-right">
+        <div class="timer-ring" id="timerRing"><span id="timer">01:00</span></div>
+      </aside>
+
+      <div class="role-banner" id="roleBanner">
+        <span class="role-kicker" id="roleKicker">ROLE ASSIGNED</span>
+        <h1 id="roleTitle">YOU ARE A <em>SEEKER</em></h1>
+        <p id="roleText">Find every hider before the clock reaches zero.</p>
+      </div>
+
+      <div class="found-toast" id="foundToast"><span id="foundIcon">◎</span><div><small>PLAYER FOUND</small><strong id="foundName">Milo</strong></div></div>
+
+      <div class="interact" id="interact"><kbd>SPACE</kbd><span>TAG</span></div>
+
+      <nav class="bottom-controls">
+        <div class="move-cluster">
+          <span class="control-label">MOVE</span>
+          <div class="dpad">
+            <button data-key="w" aria-label="Move up">▲</button>
+            <button data-key="a" aria-label="Move left">◀</button>
+            <button data-key="s" aria-label="Move down">▼</button>
+            <button data-key="d" aria-label="Move right">▶</button>
+          </div>
+        </div>
+        <button class="action-btn" id="actionBtn"><span>●</span> TAG</button>
+      </nav>
+
+      <div class="game-over" id="gameOver">
+        <span id="overKicker">ROUND COMPLETE</span>
+        <h2 id="overTitle">ALL HIDERS FOUND</h2>
+        <p id="overText">The seekers win this round.</p>
+        <button id="restartBtn">PLAY AGAIN</button>
+      </div>
+    </section>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>
