@@ -20,9 +20,11 @@ addEventListener('resize',resize);resize();
 const keys={};addEventListener('keydown',e=>{keys[e.key.toLower?e.key.toLowerCase():e.key]=true;if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase()))e.preventDefault();if(e.key==='Escape'&&started&&!won)paused=!paused;if(e.key.toLowerCase()==='r')reset()});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 let pointer={active:false,x:0,y:0};
-canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);pointer.active=true;pointer.x=e.clientX;pointer.y=e.clientY;if(!started)startGame();if(paused)paused=false});
-canvas.addEventListener('pointermove',e=>{if(pointer.active){pointer.x=e.clientX;pointer.y=e.clientY}});
-canvas.addEventListener('pointerup',()=>pointer.active=false);
+let pad={dx:0,dy:0,x:0,y:0,r:72,active:false,pointerId:null};
+canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);if(started){let ux=e.clientX,uy=e.clientY;if(ux<Math.min(220,W*.32)&&uy>H-190){pad.active=true;pad.pointerId=e.pointerId;updatePad(e);return}if(e.clientX>W-62&&e.clientY<82){paused=!paused;return}}pointer.active=true;pointer.x=e.clientX;pointer.y=e.clientY;if(!started)startGame();if(paused)paused=false});
+canvas.addEventListener('pointermove',e=>{if(pad.active&&e.pointerId===pad.pointerId){updatePad(e);return}if(pointer.active){pointer.x=e.clientX;pointer.y=e.clientY}});
+canvas.addEventListener('pointerup',e=>{if(pad.active&&e.pointerId===pad.pointerId){pad.active=false;pad.dx=0;pad.dy=0}pointer.active=false});
+function updatePad(e){let cx=W>H?150:105,cy=H-105,dx=e.clientX-cx,dy=e.clientY-cy,l=Math.hypot(dx,dy);let max=45;if(l>max){dx=dx/l*max;dy=dy/l*max}pad.dx=dx/max;pad.dy=dy/max;pad.x=cx+dx;pad.y=cy+dy}
 let player,echoes,shards,exit,particles,won=false,found=0;
 const world={w:2600,h:1500};
 const walls=[
@@ -41,6 +43,9 @@ reset();
 function rectCollides(x,y,r){for(const w of walls)if(x+r>w.x&&x-r<w.x+w.w&&y+r>w.y&&y-r<w.y+w.h)return true;return x-r<0||x+r>world.w||y-r<0||y+r>world.h}
 function update(dt){if(!started||paused||won)return;time+=dt;let dx=0,dy=0;
   if(keys.arrowleft||keys.a)dx--;if(keys.arrowright||keys.d)dx++;if(keys.arrowup||keys.w)dy--;if(keys.arrowdown||keys.s)dy++;
+  if(pad.active||Math.abs(pad.dx)>0.05||Math.abs(pad.dy)>0.05){dx+=pad.dx;dy+=pad.dy}
+  const gp=navigator.getGamepads?navigator.getGamepads().find(Boolean):null;
+  if(gp){let gx=(Math.abs(gp.axes[0])>.12?gp.axes[0]:0)+(gp.buttons[15]?.pressed?1:0)-(gp.buttons[14]?.pressed?1:0);let gy=(Math.abs(gp.axes[1])>.12?gp.axes[1]:0)+(gp.buttons[13]?.pressed?1:0)-(gp.buttons[12]?.pressed?1:0);dx+=gx;dy+=gy;if(gp.buttons[9]?.pressed&&!paused&&!won)paused=true;if(gp.buttons[0]?.pressed&&won)reset()}
   if(pointer.active){let sc=Math.min(W/world.w,H/world.h);let camx=W/2-player.x,camy=H/2-player.y;let wx=(pointer.x-camx)/sc,wy=(pointer.y-camy)/sc;dx=wx-player.x;dy=wy-player.y;let l=Math.hypot(dx,dy);if(l>35){dx/=l;dy/=l}else dx=dy=0}
   if(dx||dy){let l=Math.hypot(dx,dy)||1;dx/=l;dy/=l;player.vx=player.vx*.7+dx*player.speed*.3;player.vy=player.vy*.7+dy*player.speed*.3}else{player.vx*=.82;player.vy*=.82}
   let nx=player.x+player.vx*dt;if(!rectCollides(nx,player.y,player.r))player.x=nx;else player.vx=0;
@@ -71,6 +76,7 @@ function draw(){ctx.clearRect(0,0,W,H);if(!started){drawStart();return}
   for(const p of particles){ctx.globalAlpha=1-(time-p.t)/p.life;ctx.fillStyle='#cfe3da';ctx.fillRect(p.x-2,p.y-2,4,4)}ctx.globalAlpha=1;
   ctx.restore();
   drawHud();
+  drawController();
   if(paused)drawOverlay('PAUSED','Press Escape or tap to continue');
   if(won)drawOverlay('THE WALL REMEMBERS','You found all echoes — R to begin again');
 }
@@ -80,6 +86,7 @@ function drawStart(){let g=ctx.createRadialGradient(W/2,H/2,20,W/2,H/2,Math.max(
   ctx.fillStyle='#b9cfc6';ctx.font='13px Georgia';ctx.fillText('TAP TO ENTER',W/2,H*.58+5);
 }
 function drawHud(){ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='rgba(8,9,10,.82)';ctx.fillRect(18,18,190,58);ctx.strokeStyle='rgba(180,205,196,.25)';ctx.strokeRect(18.5,18.5,190,58);ctx.fillStyle='#aebfb8';ctx.font='12px Georgia';ctx.textAlign='left';ctx.fillText('ECHOES  '+found+' / '+shards.length,36,44);ctx.fillStyle=found===shards.length?'#d1c78f':'#6e7773';ctx.fillRect(36,56,154*(found/shards.length),4);ctx.restore()}
+function drawController(){if(!started||won)return;let cx=W>H?150:105,cy=H-105;ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.globalAlpha=.65;ctx.strokeStyle='#a9c1b8';ctx.fillStyle='rgba(12,16,15,.72)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,pad.r,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.beginPath();ctx.arc(pad.active?pad.x:cx,pad.active?pad.y:cy,23,0,Math.PI*2);ctx.fillStyle='rgba(180,205,196,.38)';ctx.fill();ctx.stroke();ctx.beginPath();ctx.arc(W-38,38,20,0,Math.PI*2);ctx.fillStyle='rgba(12,16,15,.72)';ctx.fill();ctx.stroke();ctx.fillStyle='#b9cfc6';ctx.font='16px Georgia';ctx.textAlign='center';ctx.fillText('Ⅱ',W-38,44);ctx.restore()}
 function drawOverlay(title,sub){ctx.fillStyle='rgba(5,6,7,.78)';ctx.fillRect(0,0,W,H);ctx.textAlign='center';ctx.fillStyle='#dce8e2';ctx.font='28px Georgia';ctx.fillText(title,W/2,H/2-10);ctx.fillStyle='#91a79f';ctx.font='14px Georgia';ctx.fillText(sub,W/2,H/2+24)}
 function loop(t){let dt=Math.min(.033,(t-last)/1000||0);last=t;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
 </script>
