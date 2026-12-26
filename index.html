@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Echoes in the Wall</title>
+  <style>
+    :html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090a0c;font-family:Georgia,serif;touch-action:none}
+    html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090a0c;font-family:Georgia,serif;touch-action:none}
+    canvas{display:block;width:100vw;height:100vh}
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W,H,DPR=1,started=false,paused=false,last=0,time=0;
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(DPR,0,0,DPR,0,0)}
+addEventListener('resize',resize);resize();
+const keys={};addEventListener('keydown',e=>{keys[e.key.toLower?e.key.toLowerCase():e.key]=true;if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase()))e.preventDefault();if(e.key==='Escape'&&started&&!won)paused=!paused;if(e.key.toLowerCase()==='r')reset()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let pointer={active:false,x:0,y:0};
+canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);pointer.active=true;pointer.x=e.clientX;pointer.y=e.clientY;if(!started)startGame();if(paused)paused=false});
+canvas.addEventListener('pointermove',e=>{if(pointer.active){pointer.x=e.clientX;pointer.y=e.clientY}});
+canvas.addEventListener('pointerup',()=>pointer.active=false);
+let player,echoes,shards,exit,particles,won=false,found=0;
+const world={w:2600,h:1500};
+const walls=[
+  {x:0,y:0,w:2600,h:80},{x:0,y:1420,w:2600,h:80},{x:0,y:80,w:80,h:1340},{x:2520,y:80,w:80,h:1340},
+  {x:360,y:80,w:70,h:380},{x:360,y:600,w:70,h:820},{x:430,y:430,w:360,h:70},{x:790,y:180,w:70,h:320},
+  {x:860,y:180,w:470,h:70},{x:1330,y:180,w:70,h:390},{x:860,y:500,w:540,h:70},{x:1400,y:570,w:70,h:530},
+  {x:1470,y:1100,w:470,h:70},{x:1470,y:570,w:70,h:530},{x:1470,y:570,w:560,h:70},{x:2030,y:640,w:70,h:530},
+  {x:2100,y:1170,w:420,h:70},{x:2100,y:640,w:420,h:70},{x:2100,y:710,w:70,h:460},
+  {x:430,y:860,w:500,h:70},{x:930,y:930,w:70,h:490},{x:1000,y:1200,w:430,h:70},{x:1430,y:1170,w:70,h:250}
+];
+function reset(){player={x:180,y:130,r:16,speed:190,trail:[],vx:0,vy:0};echoes=[];shards=[];particles=[];won=false;found=0;paused=false;
+  [[700,310],[1120,330],[1610,950],[2200,820],[1190,1280]].forEach((p,i)=>shards.push({x:p[0],y:p[1],r:12,t:i*1.2,got:false}));
+  exit={x:2340,y:130,r:38};}
+function startGame(){started=true;reset()}
+reset();
+function rectCollides(x,y,r){for(const w of walls)if(x+r>w.x&&x-r<w.x+w.w&&y+r>w.y&&y-r<w.y+w.h)return true;return x-r<0||x+r>world.w||y-r<0||y+r>world.h}
+function update(dt){if(!started||paused||won)return;time+=dt;let dx=0,dy=0;
+  if(keys.arrowleft||keys.a)dx--;if(keys.arrowright||keys.d)dx++;if(keys.arrowup||keys.w)dy--;if(keys.arrowdown||keys.s)dy++;
+  if(pointer.active){let sc=Math.min(W/world.w,H/world.h);let camx=W/2-player.x,camy=H/2-player.y;let wx=(pointer.x-camx)/sc,wy=(pointer.y-camy)/sc;dx=wx-player.x;dy=wy-player.y;let l=Math.hypot(dx,dy);if(l>35){dx/=l;dy/=l}else dx=dy=0}
+  if(dx||dy){let l=Math.hypot(dx,dy)||1;dx/=l;dy/=l;player.vx=player.vx*.7+dx*player.speed*.3;player.vy=player.vy*.7+dy*player.speed*.3}else{player.vx*=.82;player.vy*=.82}
+  let nx=player.x+player.vx*dt;if(!rectCollides(nx,player.y,player.r))player.x=nx;else player.vx=0;
+  let ny=player.y+player.vy*dt;if(!rectCollides(player.x,ny,player.r))player.y=ny;else player.vy=0;
+  player.trail.unshift({x:player.x,y:player.y,t:time});if(player.trail.length>90)player.trail.pop();
+  if(Math.random()<.18&&Math.hypot(player.vx,player.vy)>20)echoes.push({x:player.x,y:player.y,t:time,life:5});
+  for(let i=echoes.length-1;i>=0;i--)if(time-echoes[i].t>6)echoes.splice(i,1);
+  for(const s of shards)if(!s.got&&Math.hypot(player.x-s.x,player.y-s.y)<32){s.got=true;found++;for(let i=0;i<18;i++)particles.push({x:s.x,y:s.y,vx:(Math.random-.5)*150,vy:(Math.random-.5)*150,t:time,life:1});}
+  for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.96;p.vy*=.96;if(time-p.t>p.life)particles.splice(i,1)}
+  if(found===shards.length&&Math.hypot(player.x-exit.x,player.y-exit.y)<48)won=true;
+}
+function draw(){ctx.clearRect(0,0,W,H);if(!started){drawStart();return}
+  let sc=Math.min(W/world.w,H/world.h)*1.08;let camx=W/2-player.x,camy=H/2-player.y;
+  ctx.save();ctx.translate(camx,camy);ctx.scale(sc,sc);ctx.fillStyle='#111317';ctx.fillRect(0,0,world.w,world.h);
+  // stone floor texture
+  ctx.fillStyle='#15181c';for(let y=90;y<1420;y+=90)for(let x=90;x<2520;x+=90){if((x+y)%180===0)ctx.fillRect(x,y,42,42)}
+  // subtle wall echoes
+  ctx.globalAlpha=.12;ctx.strokeStyle='#8ab6a8';ctx.lineWidth=2;for(const e of echoes){ctx.beginPath();ctx.arc(e.x,e.y,Math.min(130,(time-e.t)*38),0,Math.PI*2);ctx.stroke()}ctx.globalAlpha=1;
+  ctx.fillStyle='#050607';for(const w of walls){ctx.fillRect(w.x,w.y,w.w,w.h);ctx.fillStyle='#2a2d30';ctx.fillRect(w.x,w.y,w.w,4);ctx.fillStyle='#050607'}
+  // exit
+  ctx.save();ctx.translate(exit.x,exit.y);ctx.strokeStyle=found===shards.length?'#d9c58a':'#3b3d3c';ctx.lineWidth=5;ctx.beginPath();ctx.arc(0,0,exit.r+Math.sin(time*3)*3,0,Math.PI*2);ctx.stroke();ctx.fillStyle=found===shards.length?'rgba(217,197,138,.12)':'rgba(50,52,50,.12)';ctx.beginPath();ctx.arc(0,0,exit.r,0,Math.PI*2);ctx.fill();ctx.restore();
+  // shards
+  for(const s of shards)if(!s.got){ctx.save();ctx.translate(s.x,s.y);ctx.rotate(time*1.4+s.t);ctx.shadowBlur=20;ctx.shadowColor='#8dbeb1';ctx.fillStyle='#a9cfc2';ctx.beginPath();ctx.moveTo(0,-13);ctx.lineTo(8,0);ctx.lineTo(0,13);ctx.lineTo(-8,0);ctx.closePath();ctx.fill();ctx.restore()}
+  // echo trail
+  for(let i=player.trail.length-1;i>=0;i--){let e=player.trail[i],a=(1-i/player.trail.length)*.10;if(a>0){ctx.fillStyle=`rgba(180,210,201,${a})`;ctx.beginPath();ctx.arc(e.x,e.y,player.r*(.5+i/player.trail.length*.5),0,Math.PI*2);ctx.fill()}}
+  // player
+  ctx.save();ctx.translate(player.x,player.y);ctx.shadowBlur=18;ctx.shadowColor='#b8ddd2';ctx.fillStyle='#d9ebe4';ctx.beginPath();ctx.arc(0,0,player.r,0,Math.PI*2);ctx.fill();ctx.fillStyle='#1d2523';ctx.beginPath();ctx.arc(-5,-4,3,0,Math.PI*2);ctx.fill();ctx.restore();
+  for(const p of particles){ctx.globalAlpha=1-(time-p.t)/p.life;ctx.fillStyle='#cfe3da';ctx.fillRect(p.x-2,p.y-2,4,4)}ctx.globalAlpha=1;
+  ctx.restore();
+  drawHud();
+  if(paused)drawOverlay('PAUSED','Press Escape or tap to continue');
+  if(won)drawOverlay('THE WALL REMEMBERS','You found all echoes — R to begin again');
+}
+function drawStart(){let g=ctx.createRadialGradient(W/2,H/2,20,W/2,H/2,Math.max(W,H)*.7);g.addColorStop(0,'#222724');g.addColorStop(1,'#08090a');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.textAlign='center';ctx.fillStyle='#dce8e2';ctx.font='32px Georgia';ctx.fillText('ECHOES',W/2,H*.35);ctx.font='italic 17px Georgia';ctx.fillStyle='#8fa69d';ctx.fillText('IN THE WALL',W/2,H*.35+34);
+  ctx.fillStyle='rgba(220,232,226,.08)';ctx.beginPath();ctx.arc(W/2,H*.58,74+Math.sin(time*2)*4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#a8c3ba';ctx.lineWidth=2;ctx.beginPath();ctx.arc(W/2,H*.58,58,0,Math.PI*2);ctx.stroke();
+  ctx.fillStyle='#b9cfc6';ctx.font='13px Georgia';ctx.fillText('TAP TO ENTER',W/2,H*.58+5);
+}
+function drawHud(){ctx.fillStyle='rgba(8,9,10,.72)';ctx.fillRect(18,18,190,58);ctx.strokeStyle='rgba(180,205,196,.25)';ctx.strokeRect(18.5,18.5,190,58);ctx.fillStyle='#aebfb8';ctx.font='12px Georgia';ctx.fillText('ECHOES  '+found+' / '+shards.length,36,44);ctx.fillStyle=found===shards.length?'#d1c78f':'#6e7773';ctx.fillRect(36,56,154*(found/shards.length),4)}
+function drawOverlay(title,sub){ctx.fillStyle='rgba(5,6,7,.78)';ctx.fillRect(0,0,W,H);ctx.textAlign='center';ctx.fillStyle='#dce8e2';ctx.font='28px Georgia';ctx.fillText(title,W/2,H/2-10);ctx.fillStyle='#91a79f';ctx.font='14px Georgia';ctx.fillText(sub,W/2,H/2+24)}
+function loop(t){let dt=Math.min(.033,(t-last)/1000||0);last=t;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+</script>
+</body>
+</html>
